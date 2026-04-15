@@ -108,7 +108,11 @@ def slugify(text: str, max_len: int = 40) -> str:
     text = re.sub(r"[^\w\s-]", "", text)
     text = re.sub(r"[\s_]+", "-", text)
     text = re.sub(r"-+", "-", text).strip("-")
-    return text[:max_len].rstrip("-")
+    slug = text[:max_len].rstrip("-")
+    # If we truncated mid-word, back up to the last word boundary.
+    if len(text) > max_len and "-" in slug:
+        slug = slug.rsplit("-", 1)[0]
+    return slug
 
 
 TICKET_BODY_TEMPLATE = """\
