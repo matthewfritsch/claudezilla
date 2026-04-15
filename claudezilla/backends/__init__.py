@@ -44,6 +44,14 @@ class AgentBackend(ABC):
         Returns a UNIX exit code (0 = success).
         """
 
+    def run_capture(self, request: RunRequest) -> tuple[int, str]:
+        """
+        Execute the prompt and return (exit_code, response_text).
+        Backends should override this to capture output rather than stream it.
+        Default: delegates to run() and returns empty string.
+        """
+        return self.run(request), ""
+
     @property
     def is_agentic(self) -> bool:
         """
@@ -52,12 +60,39 @@ class AgentBackend(ABC):
         """
         return True
 
+    def quota_available(self) -> Optional[bool]:
+        """
+        Probe whether this backend has quota for new work.
+        Returns True (available), False (exhausted), or None (unknown).
+        Default: None.
+        """
+        return None
+
 
 # ------------------------------------------------------------------ #
 # Registry                                                             #
 # ------------------------------------------------------------------ #
 
 REGISTRY: dict[str, type[AgentBackend]] = {}
+
+# Known log substrings that indicate daily quota exhaustion per backend.
+# Patterns are matched case-insensitively against the last 4 KB of the agent log.
+QUOTA_PATTERNS: dict[str, list[str]] = {
+    "claude-code": [
+        "usage limit reached",
+        "claude ai usage limit",
+        "you've reached your claude",
+        "daily usage limit",
+        "rate limit exceeded",
+    ],
+    "opencode": [
+        "usage limit",
+        "rate limit",
+        "quota exceeded",
+    ],
+    "ollama":  [],   # no quota
+    "custom":  [],   # unknown; user must check
+}
 
 
 def get_backend(name: str, **kwargs: object) -> AgentBackend:

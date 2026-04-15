@@ -295,6 +295,29 @@ def pivot(
     console.print(f"[yellow]Pivot recorded[/yellow] on {ticket.id}. Re-approve: [bold]cz approve {ticket.id}[/bold]")
 
 
+@app.command(name="wont-complete")
+def wont_complete(
+    ticket_id: str = typer.Argument(...),
+    reason: str = typer.Argument(..., help="Why this ticket cannot be completed"),
+    git_commit: bool = typer.Option(False, "--commit"),
+):
+    """Mark a ticket as will-not-complete (infeasible or not worth pursuing)."""
+    store = _store()
+    ticket, body = _require_ticket(store, ticket_id.upper())
+    try:
+        ticket.transition_to(TicketStatus.WONT_COMPLETE)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1)
+    store.update(ticket, body)
+    store.append_history(
+        ticket.id,
+        f"**WILL NOT COMPLETE**\n\n{reason}",
+        git_commit=git_commit,
+    )
+    console.print(f"[magenta]Will not complete[/magenta] {ticket.id}.")
+
+
 @app.command()
 def complete(
     ticket_id: str = typer.Argument(...),

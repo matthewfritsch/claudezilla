@@ -25,15 +25,16 @@ class CustomConfig:
 class CZConfig:
     backend: str = "claude-code"
     model: Optional[str] = None
+    # "unrestricted" → --dangerously-skip-permissions
+    # "standard"     → --allowedTools Read,Write,Bash
+    # "restricted"   → --allowedTools Read
+    permissions: str = "unrestricted"
     ollama: OllamaConfig = field(default_factory=OllamaConfig)
     custom: CustomConfig = field(default_factory=CustomConfig)
 
 
 def load_config(root: Path) -> CZConfig:
-    """
-    Load .claudezilla/config.toml from *root*.
-    Returns defaults if the file does not exist.
-    """
+    """Load .claudezilla/config.toml from *root*. Returns defaults if absent."""
     config_path = root / ".claudezilla" / "config.toml"
     if not config_path.exists():
         return CZConfig()
@@ -48,6 +49,7 @@ def load_config(root: Path) -> CZConfig:
     return CZConfig(
         backend=agent_data.get("backend", "claude-code"),
         model=agent_data.get("model"),
+        permissions=agent_data.get("permissions", "unrestricted"),
         ollama=OllamaConfig(
             host=ollama_data.get("host", "http://localhost:11434"),
             model=ollama_data.get("model", "llama3.2"),
@@ -61,14 +63,14 @@ def load_config(root: Path) -> CZConfig:
 def backend_from_config(config: CZConfig, override: Optional[str] = None) -> AgentBackend:
     """
     Instantiate the configured (or overridden) backend.
-
-    *override* takes precedence over config.backend.
-    Passes backend-specific constructor kwargs from config.
+    Passes backend-specific constructor kwargs including permissions_mode.
     """
     name = override or config.backend
 
     kwargs: dict[str, object] = {}
-    if name == "ollama":
+    if name == "claude-code":
+        kwargs["permissions_mode"] = config.permissions
+    elif name == "ollama":
         kwargs["host"] = config.ollama.host
         kwargs["model"] = config.ollama.model
     elif name == "custom":

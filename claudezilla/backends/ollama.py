@@ -8,6 +8,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from typing import Optional
+
 from claudezilla.backends import AgentBackend, RunRequest, REGISTRY
 
 DEFAULT_HOST = "http://localhost:11434"
@@ -92,6 +94,42 @@ class OllamaBackend(AgentBackend):
             request.output_path.write_text(full_response, encoding="utf-8")
 
         return 0
+
+    def run_capture(self, request: RunRequest) -> tuple[int, str]:
+        payload = json.dumps(
+            {"model": request.model or self.model, "prompt": request.prompt, "stream": True}
+        ).encode()
+
+        req = urllib.request.Request(
+            f"{self.host}/api/generate",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        collected: list[str] = []
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                for raw_line in resp:
+                    line = raw_line.decode().strip()
+                    if not line:
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    token = chunk.get("response", "")
+                    collected.append(token)
+                    if chunk.get("done"):
+                        break
+        except urllib.error.URLError:
+            return 1, ""
+
+        return 0, "".join(collected)
+
+    def quota_available(self) -> Optional[bool]:
+        # Ollama has no usage quota.
+        return True if self.available() else None
 
 
 REGISTRY["ollama"] = OllamaBackend

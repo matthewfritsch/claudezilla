@@ -18,17 +18,19 @@ class TicketStatus(str, Enum):
     NEEDS_REAPPROVAL = "needs_reapproval"
     COMPLETE = "complete"
     CLOSED = "closed"
+    WONT_COMPLETE = "wont_complete"
 
 
 # Valid state transitions: from → allowed nexts
 TRANSITIONS: dict[TicketStatus, set[TicketStatus]] = {
     TicketStatus.DRAFT: {TicketStatus.PENDING_APPROVAL},
-    TicketStatus.PENDING_APPROVAL: {TicketStatus.APPROVED, TicketStatus.DRAFT},
-    TicketStatus.APPROVED: {TicketStatus.IN_PROGRESS, TicketStatus.PENDING_APPROVAL},
-    TicketStatus.IN_PROGRESS: {TicketStatus.NEEDS_REAPPROVAL, TicketStatus.COMPLETE},
-    TicketStatus.NEEDS_REAPPROVAL: {TicketStatus.APPROVED, TicketStatus.PENDING_APPROVAL},
+    TicketStatus.PENDING_APPROVAL: {TicketStatus.APPROVED, TicketStatus.DRAFT, TicketStatus.WONT_COMPLETE},
+    TicketStatus.APPROVED: {TicketStatus.IN_PROGRESS, TicketStatus.PENDING_APPROVAL, TicketStatus.WONT_COMPLETE},
+    TicketStatus.IN_PROGRESS: {TicketStatus.NEEDS_REAPPROVAL, TicketStatus.COMPLETE, TicketStatus.WONT_COMPLETE},
+    TicketStatus.NEEDS_REAPPROVAL: {TicketStatus.APPROVED, TicketStatus.PENDING_APPROVAL, TicketStatus.WONT_COMPLETE},
     TicketStatus.COMPLETE: {TicketStatus.CLOSED, TicketStatus.IN_PROGRESS},
     TicketStatus.CLOSED: set(),
+    TicketStatus.WONT_COMPLETE: {TicketStatus.CLOSED},
 }
 
 STATUS_COLORS: dict[TicketStatus, str] = {
@@ -39,6 +41,18 @@ STATUS_COLORS: dict[TicketStatus, str] = {
     TicketStatus.NEEDS_REAPPROVAL: "red",
     TicketStatus.COMPLETE: "bright_green",
     TicketStatus.CLOSED: "dim",
+    TicketStatus.WONT_COMPLETE: "magenta",
+}
+
+STATUS_UI_COLORS: dict[str, str] = {
+    "draft": "grey",
+    "pending_approval": "amber",
+    "approved": "green",
+    "in_progress": "cyan",
+    "needs_reapproval": "red",
+    "complete": "light-green",
+    "closed": "grey",
+    "wont_complete": "red",
 }
 
 
